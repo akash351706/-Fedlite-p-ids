@@ -34,7 +34,7 @@ def build_fd(ds, seed, K, alpha, cfg, extra_ds=None):
         props /= props.sum()
         cval.append(D.client_eval_set(yva, Xva, props, erng, cfg["n_client_eval"]))
         ctest.append(D.client_eval_set(yte, Xte, props, erng, cfg["n_client_eval"]))
-    fd = dict(d=Xtr.shape[1], C=D.C, K=K, Xtr=[Xtr[p] for p in parts], ytr=[ytr[p] for p in parts],
+    fd = dict(d=Xtr.shape[1], C=D.C, K=K, Xtr=[Xtr[p] for p in parts], ytr=[ytr[p] for p in parts], Xva=Xva, yva=yva,
               Xtr_all=Xtr, ytr_all=ytr, Xte=Xte, yte=yte, cval=cval, ctest=ctest,
               client_sizes=[int(len(p)) for p in parts])
     extra = {}

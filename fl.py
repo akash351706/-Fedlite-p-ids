@@ -215,8 +215,14 @@ def run_fed(name, fd, cfg, rng, extra=None, agg="mean", beta=0.2):
     dual = personal == "dual"; pers_head = personal is True or dual
     mu = cfg["mu"] if sp["mu"] is None else sp["mu"]
     th0 = init_theta(d, C, rng)
-    cws = [class_weights(y, C, cfg["cw_exp"], cfg["cw_cap"]) for y in fd["ytr"]]
+    if cfg.get("cw_global"):   # federation-wide class weights from aggregated label counts (revision)
+        cwg = class_weights(np.concatenate(fd["ytr"]), C, cfg.get("cwg_exp", 1.0), cfg.get("cwg_cap", 100.0))
+        cws = [cwg for _ in fd["ytr"]]
+    else:
+        cws = [class_weights(y, C, cfg["cw_exp"], cfg["cw_cap"]) for y in fd["ytr"]]
     nk = np.array([len(y) for y in fd["ytr"]], float)
+    if cfg.get("agg_uniform"):
+        nk = np.ones_like(nk)
     ns = nb if personal is True else nb + nh
     comp = sp["comp"]
     lam = cfg.get("lam", 0.5)
@@ -279,6 +285,8 @@ def run_fed(name, fd, cfg, rng, extra=None, agg="mean", beta=0.2):
     uplink = 0 if name == "local" else uplink_bytes(ns, cfg["rho"], comp)
     lat = latency_ms(best[2][0], fd["Xte"][:1], d, C, pf=pf)
     out = finish(sel(best[2]), fd, extra, d, C, dict(test_f1=curve, best_rec=best[3]), best[1], uplink, vcurve, lat, pf)
+    if cfg.get("keep_models"):
+        out["_snap"] = sel(best[2])
     if dual:  # sensitivity to the mixing weight, same trained models
         out["lam_sweep"] = {}
         for l_ in LAMS:
