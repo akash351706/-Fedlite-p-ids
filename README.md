@@ -2,6 +2,8 @@
 
 Code and raw results for the paper *"Lightweight Federated Intrusion Detection for SDN-Enabled IoT Networks with Non-IID Traffic and Communication-Efficient Personalized Updates"* (Akash B).
 
+> **Revised manuscript (Dec 2026):** *Communication-Efficient Personalized Federated Intrusion Detection for SDN-Enabled IoT under Non-IID Traffic: Hidden Costs of Local Heads and a Zero-Upload Remedy.* The revision adds the TON_IoT dataset, the FedLite-LA method (`la.py`), tuned FedProx and Ditto, FedRep and FedBABU, and 300-round runs. See **[REVISION.md](REVISION.md)** for the scripts, commands and raw results of these experiments.
+
 The code is plain Python (NumPy, SciPy, pandas, scikit-learn, matplotlib). No GPU is needed.
 
 ## Figures (InSDN dataset, five runs, mean with 95% interval)
