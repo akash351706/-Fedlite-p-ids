@@ -81,6 +81,43 @@ def loss_grad_dual(th, g, X, y, cw, d, C):
     d1 = (d2 @ W2.T) * (z1 > 0); gW1[:] = X.T @ d1; gb1[:] = d1.sum(0)
 
 
+def predict_rod(th, X, d, C, generic=False):
+    """Fed-RoD: personalized prediction = generic-head logits + personal-head logits; generic = generic head only."""
+    nb, nh = sizes(d, C)
+    W1, b1, W2, b2, W3g, b3g = views(th, d, C)
+    a2 = np.maximum(np.maximum(X @ W1 + b1, 0) @ W2 + b2, 0)
+    z = a2 @ W3g + b3g
+    if not generic:
+        hl = th[nb + nh:]
+        z = z + a2 @ hl[:H2 * C].reshape(H2, C) + hl[H2 * C:]
+    return z.argmax(1)
+
+
+def make_loss_rod(logprior):
+    """Fed-RoD (Chen and Chao, ICLR 2022) on our MLP. Body + generic head: balanced softmax loss (logits + log of the
+    client's class prior), unweighted; this is the only loss that updates the body. Personal head: class-weighted CE on
+    stop-grad(generic logits) + personal logits (as for the other personalized methods)."""
+    def lf(th, g, X, y, cw, d, C):
+        nb, nh = sizes(d, C); o = nb + nh
+        W1, b1, W2, b2, W3g, b3g = views(th, d, C)
+        gW1, gb1, gW2, gb2, gW3g, gb3g = views(g, d, C)
+        W3p = th[o:o + H2 * C].reshape(H2, C); b3p = th[o + H2 * C:]
+        gW3p = g[o:o + H2 * C].reshape(H2, C); gb3p = g[o + H2 * C:]
+        z1 = X @ W1 + b1; a1 = np.maximum(z1, 0)
+        z2 = a1 @ W2 + b2; a2 = np.maximum(z2, 0)
+        n = len(y); idx = np.arange(n)
+        zg = a2 @ W3g + b3g
+        z = zg + logprior; z = z - z.max(1, keepdims=True); p = np.exp(z); p /= p.sum(1, keepdims=True)
+        p[idx, y] -= 1; p /= n
+        gW3g[:] = a2.T @ p; gb3g[:] = p.sum(0)
+        zp = zg + a2 @ W3p + b3p; zp = zp - zp.max(1, keepdims=True); q = np.exp(zp); q /= q.sum(1, keepdims=True)
+        w = cw[y]; q[idx, y] -= 1; q *= (w / w.sum())[:, None]
+        gW3p[:] = a2.T @ q; gb3p[:] = q.sum(0)
+        d2 = (p @ W3g.T) * (z2 > 0); gW2[:] = a1.T @ d2; gb2[:] = d2.sum(0)
+        d1 = (d2 @ W2.T) * (z1 > 0); gW1[:] = X.T @ d1; gb1[:] = d1.sum(0)
+    return lf
+
+
 def agg_trim(deltas, beta):
     D_ = np.sort(np.asarray(deltas), axis=0); k = int(beta * len(D_))
     return D_[k:len(D_) - k].mean(0)
@@ -161,10 +198,11 @@ def eval_client_sets(models, sets, d, C, pf=None):
     return metrics(np.concatenate(ys), np.concatenate(ps), C)
 
 
-def eval_global(models, X, y, d, C, n_clients=10, pf=None):
+def eval_global(models, X, y, d, C, n_clients=None, pf=None):
+    """Global view: every client model classifies the whole set; metrics averaged over all clients (revision 2: all 20, was 10)."""
     pf = pf or predict
     seen, res = {}, []
-    for th in models[:n_clients]:
+    for th in (models if n_clients is None else models[:n_clients]):
         key = id(th)
         if key not in seen:
             seen[key] = metrics(y, pf(th, X, d, C), C)
@@ -194,6 +232,7 @@ SPEC = {
     "fedlitepg": dict(personal="dual", comp=True, mu=0.0),   # FedLite-P with an additional aggregated global head
     "ditto": dict(personal="ditto", comp=False, mu=0.0),
     "local": dict(personal=False, comp=False, mu=0.0),
+    "fedrod": dict(personal="rod", comp=False, mu=0.0),      # Fed-RoD baseline (revision 2)
 }
 LAMS = [0.0, 0.25, 0.5, 0.75, 1.0]
 
@@ -212,7 +251,8 @@ def run_fed(name, fd, cfg, rng, extra=None, agg="mean", beta=0.2):
     d, C, K = fd["d"], fd["C"], fd["K"]
     nb, nh = sizes(d, C)
     sp = SPEC[name]; personal = sp["personal"]
-    dual = personal == "dual"; pers_head = personal is True or dual
+    rod = personal == "rod"
+    dual = personal == "dual" or rod; pers_head = personal is True or dual
     mu = cfg["mu"] if sp["mu"] is None else sp["mu"]
     th0 = init_theta(d, C, rng)
     if cfg.get("cw_global"):   # federation-wide class weights from aggregated label counts (revision)
@@ -228,6 +268,12 @@ def run_fed(name, fd, cfg, rng, extra=None, agg="mean", beta=0.2):
     lam = cfg.get("lam", 0.5)
     pf = (lambda th, X, d_, C_: predict_dual(th, X, d_, C_, lam)) if dual else None
     lossfn = loss_grad_dual if dual else None
+    if rod:
+        pf = predict_rod
+        lps = []
+        for y in fd["ytr"]:
+            pr = np.bincount(y, minlength=C).astype(float); pr /= pr.sum()
+            lps.append(np.log(np.maximum(pr, 1e-4)))
     hon = fd.get("honest")   # poisoning experiments: evaluate honest clients only
     sel = (lambda ms: [ms[k] for k in hon]) if hon is not None else (lambda ms: ms)
     cval = [fd["cval"][k] for k in hon] if hon is not None else fd["cval"]
@@ -239,9 +285,10 @@ def run_fed(name, fd, cfg, rng, extra=None, agg="mean", beta=0.2):
         g = th0.copy(); loc = [th0.copy() for _ in range(K)]
     else:
         g = th0[:ns].copy()
-        heads = [th0[nb:].copy() for _ in range(K)] if pers_head else None
+        heads = [(np.zeros(nh) if rod else th0[nb:].copy()) for _ in range(K)] if pers_head else None
     resid = [np.zeros(ns) for _ in range(K)] if comp else None
     best, curve, vcurve = None, [], []
+    bestg, gcurve = None, []
     for t in range(cfg["rounds"]):
         if name == "local":
             for k in range(K):
@@ -253,7 +300,7 @@ def run_fed(name, fd, cfg, rng, extra=None, agg="mean", beta=0.2):
                 th = np.concatenate([g, heads[k]]) if pers_head else g.copy()
                 ref = th.copy() if mu > 0 else None
                 train_local(th, fd["Xtr"][k], fd["ytr"][k], cws[k], d, C, cfg["E"], cfg["lr"], cfg["bs"], rng,
-                            prox_ref=ref, mu=mu, lossfn=lossfn)
+                            prox_ref=ref, mu=mu, lossfn=(make_loss_rod(lps[k]) if rod else lossfn))
                 delta = th[:ns] - g
                 if pers_head:
                     heads[k] = th[ns:].copy()
@@ -282,12 +329,29 @@ def run_fed(name, fd, cfg, rng, extra=None, agg="mean", beta=0.2):
             else:
                 c = g.copy(); snap = [c] * K
             best = (vm, t + 1, snap, tm)
+        if cfg.get("sel_global", True):   # revision 2: also select the round on global-view validation macro-F1
+            vg = eval_global(sel(models), fd["Xva"], fd["yva"], d, C, pf=pf)["f1"]
+            gcurve.append(vg)
+            if bestg is None or vg > bestg[0]:
+                if models is loc or pers_head:
+                    snapg = [m.copy() for m in models]
+                else:
+                    snapg = [g.copy()] * K
+                bestg = (vg, t + 1, snapg)
     uplink = 0 if name == "local" else uplink_bytes(ns, cfg["rho"], comp)
     lat = latency_ms(best[2][0], fd["Xte"][:1], d, C, pf=pf)
     out = finish(sel(best[2]), fd, extra, d, C, dict(test_f1=curve, best_rec=best[3]), best[1], uplink, vcurve, lat, pf)
     if cfg.get("keep_models"):
         out["_snap"] = sel(best[2])
-    if dual:  # sensitivity to the mixing weight, same trained models
+    if bestg is not None:
+        out["selg"] = dict(best_round=bestg[1], gval_curve=gcurve,
+                           client=eval_client_sets(sel(bestg[2]), ctest, d, C, pf),
+                           glob=eval_global(sel(bestg[2]), fd["Xte"], fd["yte"], d, C, pf=pf))
+    if rod:   # generic predictor of Fed-RoD (same body and generic head for every client)
+        pg_ = lambda th, X, d_, C_: predict_rod(th, X, d_, C_, generic=True)
+        out["generic"] = dict(client=eval_client_sets(sel(best[2]), ctest, d, C, pg_),
+                              glob=eval_global(sel(best[2])[:1], fd["Xte"], fd["yte"], d, C, pf=pg_))
+    if dual and not rod:  # sensitivity to the mixing weight, same trained models
         out["lam_sweep"] = {}
         for l_ in LAMS:
             p_ = (lambda th, X, d_, C_, l_=l_: predict_dual(th, X, d_, C_, l_))
