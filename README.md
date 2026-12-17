@@ -1,41 +1,27 @@
-# FedLite-P: lightweight federated intrusion detection for SDN-enabled IoT
+# FedLite-P: personalization versus network-wide detection in federated intrusion detection for IoT
 
-Code and raw results for the paper *"Lightweight Federated Intrusion Detection for SDN-Enabled IoT Networks with Non-IID Traffic and Communication-Efficient Personalized Updates"* (Akash B).
+Code and raw results for the paper *"Personalization versus Network-Wide Detection in Communication-Efficient Federated Intrusion Detection for IoT: A Two-View Measurement Study"* (Akash B, A. Asha; submitted).
 
-> **Revised manuscript (Dec 2026):** *Communication-Efficient Personalized Federated Intrusion Detection for SDN-Enabled IoT under Non-IID Traffic: Hidden Costs of Local Heads and a Zero-Upload Remedy.* The revision adds the TON_IoT dataset, the FedLite-LA method (`la.py`), tuned FedProx and Ditto, FedRep and FedBABU, and 300-round runs. See **[REVISION.md](REVISION.md)** for the scripts, commands and raw results of these experiments.
+The study scores every method on two views: the **client view** (traffic resembling each node's own) and the **global view** (traffic of the whole network). Datasets: InSDN and TON_IoT. **[REVISION.md](REVISION.md)** maps every table and figure of the paper to the script and raw result file that produce it.
 
 The code is plain Python (NumPy, SciPy, pandas, scikit-learn, matplotlib). No GPU is needed.
 
-## Figures (InSDN dataset, five runs, mean with 95% interval)
+## Main results (InSDN, alpha = 0.5, rho = 0.1, T = 100, mean ± 95% interval over ten runs)
 
-<p align="center">
-  <img src="fig1_alpha.png" alt="Client-test macro-F1 versus alpha" width="560">
-</p>
+| Method | Client view macro-F1 | Global view macro-F1 | Global false-alarm rate, median (range) | Uplink (bytes/client/round) |
+|---|---|---|---|---|
+| Centralized MLP | 0.986 ± 0.005 | 0.982 ± 0.004 | 0.001 (0.001–0.002) | n/a |
+| FedAvg | 0.935 ± 0.013 | 0.937 ± 0.009 | 0.002 (0.001–0.003) | 29,592 |
+| FedAvg + top-k/int8 | 0.935 ± 0.017 | 0.934 ± 0.014 | 0.002 (0.001–0.003) | 2,224 |
+| FedPer | 0.938 ± 0.012 | 0.738 ± 0.029 | 0.012 (0.004–0.145) | 28,800 |
+| FedLite-P | 0.934 ± 0.011 | 0.734 ± 0.030 | 0.018 (0.004–0.167) | 2,164 |
 
-*Figure 1. Client-test macro-F1 versus the Dirichlet concentration alpha (T = 100 rounds, rho = 0.1).*
+Compression cuts the uplink about 13-fold and is equivalent to dense updates within 0.01 macro-F1 on the client view at moderate skew. Private heads (FedPer, FedLite-P) lose much of the global view. See the paper for TON_IoT, strong skew, chronological and host-based splits, Fed-RoD, FedRep, FedBABU, Ditto, FedLite-LA and the other experiments.
 
-<p align="center">
-  <img src="fig2_rho.png" alt="Client-test macro-F1 versus uplink bytes" width="560">
-</p>
+## Figures
 
-*Figure 2. Client-test macro-F1 versus uplink bytes per client per round, sparsity sweep over rho (T = 100, alpha = 0.5).*
-
-<p align="center">
-  <img src="fig3_rounds.png" alt="Client-test macro-F1 versus communication round" width="560">
-</p>
-
-*Figure 3. Client-test macro-F1 versus communication round (T = 100, alpha = 0.5, rho = 0.1).*
-
-## Main results (alpha = 0.5, rho = 0.1, T = 100, mean ± 95% interval over five runs)
-
-| Method | Client-test macro-F1 | Global-test macro-F1 | Uplink (bytes/client/round) |
-|---|---|---|---|
-| Centralized MLP | 0.988 ± 0.006 | 0.981 ± 0.006 | n/a |
-| FedAvg | 0.928 ± 0.023 | 0.934 ± 0.019 | 29,592 |
-| FedLite-P (proposed) | 0.936 ± 0.020 | 0.721 ± 0.109 | 2,164 |
-| FedLite-PG (global head, lambda = 0.5) | 0.954 ± 0.022 | 0.811 ± 0.031 | 2,224 |
-
-FedLite-P cuts the uplink by a factor of 13.7 with no significant difference in client-level macro-F1 relative to FedAvg. It lowers the global-test macro-F1 and raises the false-alarm rate. See the paper for all baselines, the ablation, the sweeps and the poisoning simulation.
+<p align="center"><img src="fig2_rho.png" alt="Client view versus uplink" width="520"></p>
+<p align="center"><img src="fig4_la.png" alt="FedLite-LA trade-off" width="700"></p>
 
 ## What is here
 
@@ -90,7 +76,7 @@ Exact duplicates are removed before splitting; at most 20,000 flows per class ar
 
 ## Limits
 
-One dataset, a public flow dataset rather than a live SDN testbed, an honest server assumed, payload bytes only, one simulated poisoning attack. See Section 7 of the paper.
+Two public flow datasets rather than a live SDN testbed, an honest server assumed, payload bytes only, one simulated poisoning attack. See Section 7 of the paper.
 
 ## License
 

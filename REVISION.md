@@ -35,3 +35,25 @@ Summaries: `python3 analyze_rev.py` (writes `summary_rev.json`); Fig. 4: `python
 
 Summaries: `python3 analyze_rev2.py` then `python3 tables_rev2.py` (writes `summary_rev2.json`, `tables_rev2.json`). Figures 1-4: `python3 fig_rev2.py`.
 Columns for alpha = 1 and infinity (Table 4) and the rho sweep (Table 3) are client-view results from `sweeps100_raw.json`, which the change to the global view does not affect.
+
+## Third revision (17 Dec 2026)
+
+Answers an internal review of 16 Dec 2026. The paper is now framed as a two-view measurement study.
+
+| Paper item | Script | Raw results |
+|---|---|---|
+| Table 10, Ditto rows at alpha = 0.1 (lambda = 0.01, 1) | `rev3.py` part `ditto1` | `rev3_insdn.json`, `rev3_ton.json` |
+| Section 6.14 / Table 15, chronological split (InSDN) | `rev3.py --time` part `time` | `rev3_insdn.json` (`time_*` keys) |
+| Section 6.14 / Table 15, clients defined by destination host | `rev3.py` part `host` (`--hostK 8` InSDN, `10` TON_IoT) | `rev3_*.json` (`host_*` keys) |
+| Section 6.1, equivalence test (TOST, margin 0.01) | `analyze_rev3.py` | `summary_rev3.json` (`equiv`) |
+| Section 6.7, rounds and bytes to 95% of the centralized score | `analyze_rev3.py` | `summary_rev3.json` (`bytes`) |
+| Median (range) false-alarm rates in Tables 2, 4, 6, 8, 11, 12, 15 | `analyze_rev3.py` | `far_rev3.json` |
+| Figs. 1 and 4 (label positions fixed) | `fig_rev2.py` | `rev2_*.json`, `sweeps100_raw.json` |
+
+Commands:
+```
+python rev3.py --name InSDN --files DATA/Normal_data.csv,DATA/OVS.csv,DATA/metasploitable-2.csv --time --hostK 8 --out rev3_insdn.json
+python rev3.py --name TONIoT --files DATA/train_test_network.csv --hostK 10 --out rev3_ton.json
+python analyze_rev3.py
+```
+`rev3.py` checks that its loader returns exactly the flows of `data.load_csv`. The second-revision scripts (`rev2.py`, `la2.py`, `analyze_rev2.py`, `tables_rev2.py`) produce all other tables.

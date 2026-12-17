@@ -56,12 +56,12 @@ for m, c, mk in (("fedlitep", "#000000", "o"), ("fedavg_comp", "#2171b5", "^")):
     ax.errorbar([p[0] for p in pts], [p[1] for p in pts], yerr=[p[2] for p in pts], color=c, marker=mk, ms=4, capsize=2, label=NM[m])
     if m == "fedlitep":
         for p, yy in zip(pts, (0.80, 0.78, 0.80, 0.78, 0.80)):
-            ax.text(p[0], yy, f"ρ = {p[3]}", ha="center", fontsize=7)
+            ax.text(p[0] * (1.12 if p[3] == "0.01" else 1.0), yy, f"ρ = {p[3]}", ha="left" if p[3] == "0.01" else "center", fontsize=7)
 for m, c, mk in (("fedavg", "#9ecae1", "s"), ("fedper", "#fdae6b", "<")):
     rr = new(m, "0.5"); mu, h = ci([r["client"]["f1"] for r in rr])
     ax.errorbar([rr[0]["uplink"]], [mu], yerr=[h], color=c, marker=mk, ms=5, capsize=2, ls="none", label=NM[m] + " (dense)")
 ax.set_xscale("log"); ax.set_xlabel("Uplink per client and round (bytes)"); ax.set_ylabel("Macro-F1, client view")
-ax.set_ylim(0.76, 1.0); ax.legend(loc="center left", bbox_to_anchor=(1.0, 0.5)); fig.savefig("fig2_rho.png"); plt.close(fig)
+ax.set_xlim(150, 5e4); ax.set_ylim(0.76, 1.0); ax.legend(loc="center left", bbox_to_anchor=(1.0, 0.5)); fig.savefig("fig2_rho.png"); plt.close(fig)
 
 # Fig. 3: rounds
 fig, ax = plt.subplots(figsize=(3.5, 2.8))
@@ -86,8 +86,10 @@ for j, (fn, title) in enumerate((("rev2_ton.json", "TON_IoT"), ("rev2_insdn.json
         a.plot(cx, gy, "-" + mk, color=c, ms=4, label=f"FedLite-LA, α = {al}")
         for t, x_, y_ in zip(TAUS, cx, gy):
             if t in (0.0, 1.5):
-                a.annotate(f"τ = {t:g}", (x_, y_), textcoords="offset points", xytext=(-6, -12) if t == 0 else (5, -4),
-                           ha="right" if t == 0 else "left", fontsize=7, color=c)
+                off = ((0, 8) if al == "0.5" else (4, -13)) if t == 0 else ((-4, -13) if al == "0.5" else (6, -4))
+                a.annotate(f"τ = {t:g}", (x_, y_), textcoords="offset points", xytext=off,
+                           ha=("center" if al == "0.5" else "left") if t == 0 else ("right" if al == "0.5" else "left"),
+                           fontsize=7, color=c)
         fx = [v["grid"]["local|0.25|0.1"] for v in L]
         a.plot(np.mean([g["cli"] for g in fx]), np.mean([g["glo"] for g in fx]), "D", color=c, ms=7, markeredgecolor="black",
                label=f"Fixed τ = 0.25, ε = 0.1, α = {al}")
