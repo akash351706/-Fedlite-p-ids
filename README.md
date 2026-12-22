@@ -16,7 +16,7 @@ The code is plain Python (NumPy, SciPy, pandas, scikit-learn, matplotlib). No GP
 | FedPer | 0.938 ± 0.012 | 0.738 ± 0.029 | 0.012 (0.004–0.145) | 28,800 |
 | FedLite-P | 0.934 ± 0.011 | 0.734 ± 0.030 | 0.018 (0.004–0.167) | 2,164 |
 
-Compression cuts the uplink about 13-fold and is equivalent to dense updates within 0.01 macro-F1 on the client view at moderate skew. Private heads (FedPer, FedLite-P) lose much of the global view. See the paper for TON_IoT, strong skew, chronological and host-based splits, Fed-RoD, FedRep, FedBABU, Ditto, FedLite-LA and the other experiments.
+Compression cuts the uplink about 13-fold and is equivalent to dense updates within 0.01 macro-F1 on the client view at moderate skew. Private heads (FedPer, FedLite-P) lose much of the global view. **FedLite-Switch** (`gate.py`) sends each flow to a private or a shared head and keeps most of both: on InSDN under strong skew (alpha = 0.1) it reaches 0.880 on the client view (shared head 0.720) and 0.752 on the global view (private head 0.344). See the paper for TON_IoT, strong skew, chronological and host-based splits, Fed-RoD, FedRep, FedBABU, Ditto, FedLite-LA and the other experiments.
 
 ## Figures
 

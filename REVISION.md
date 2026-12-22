@@ -57,3 +57,18 @@ python rev3.py --name TONIoT --files DATA/train_test_network.csv --hostK 10 --ou
 python analyze_rev3.py
 ```
 `rev3.py` checks that its loader returns exactly the flows of `data.load_csv`. The second-revision scripts (`rev2.py`, `la2.py`, `analyze_rev2.py`, `tables_rev2.py`) produce all other tables.
+
+## Fourth revision (22 Dec 2026): FedLite-Switch
+
+| Paper item | Script | Raw results |
+|---|---|---|
+| Section 4.7, Eq. (5): FedLite-Switch | `gate.py` | - |
+| Section 6.15 / Table 16 | `rev4.py` (FedLite-PG runs with models kept, then `gate.evaluate`) | `rev4_insdn.json`, `rev4_ton.json` |
+| Choice of eps = 0.01, kappa = 0.7 (InSDN validation, alpha = 0.5) and all summaries | `analyze_rev4.py` | `summary_rev4.json` |
+
+`splits.py` holds the chronological and host split builders of `rev3.py` in importable form.
+```
+python rev4.py --name InSDN --files DATA/Normal_data.csv,DATA/OVS.csv,DATA/metasploitable-2.csv --time --hostK 8 --out rev4_insdn.json
+python rev4.py --name TONIoT --files DATA/train_test_network.csv --hostK 10 --out rev4_ton.json
+python analyze_rev4.py
+```
